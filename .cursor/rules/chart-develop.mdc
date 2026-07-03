@@ -1,0 +1,49 @@
+---
+description: Developer workflow for the candlestick chart engine — build to the rules from the first implementation, place code in the right module, verify with lint/typecheck/test.
+alwaysApply: false
+globs:
+  - "src/**"
+  - "tests/**"
+---
+
+# Chart Engine — develop workflow
+
+Follow this when adding features or fixing bugs in the engine.
+
+## 1. Read configs first
+
+Before writing code, read `tsconfig.json`, `eslint.config.js`, and
+`src/constants/chart.consts.ts`. Match the enforced style, size limits, and existing
+constants/tokens instead of inventing new literals.
+
+## 2. Build to the rules from the start
+
+"Get it working first" is not acceptable. Put each piece in the correct module the first
+time (see `chart-engine-hygiene.mdc` §1):
+
+- New numeric/color constant -> `src/constants/chart.consts.ts`.
+- New pure calculation -> `src/math/**` (DOM-free, add a unit test).
+- New drawing -> a renderer in `src/render/**` that consumes `RenderContext` + `Viewport`.
+- New input handling -> a controller in `src/interaction/**` with a `destroy()`.
+- New shared type -> `src/types/index.ts` (or co-located `*.types.ts`).
+
+## 3. Respect the invariants
+
+- Iterate only the visible range in render paths.
+- Add cleanup for any listener / rAF / interval / observer you introduce.
+- Keep files < 400 lines and functions < 250 lines; extract helpers/sub-renderers.
+- Keep `sx`-free: styling for the demo shell lives in `src/style.css` (see `demo-ux.mdc`).
+
+## 4. Verify before "done"
+
+Run and pass, in order:
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+```
+
+Then run the self-review in `chart-code-review.mdc`. For anything touching rendering or
+interaction, sanity-check in `npm run dev` (pan/zoom/pinch/crosshair/resize/theme) and,
+for performance-sensitive changes, with the FPS overlay on the 100k dataset.

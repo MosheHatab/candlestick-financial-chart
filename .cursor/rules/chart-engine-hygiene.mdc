@@ -1,0 +1,64 @@
+---
+description: Always-on engineering hygiene for the candlestick canvas engine — SRP module boundaries, resource cleanup, viewport windowing, devicePixelRatio handling, meaningful names, constants over literals.
+alwaysApply: true
+---
+
+# Chart Engine — always-on hygiene
+
+These conventions keep the rendering engine fast, leak-free, and modular. They are
+enforced (where mechanical) by `eslint.config.js` and must pass `npm run lint`,
+`npm run typecheck`, and `npm test`.
+
+## 1. Single Responsibility module boundaries
+
+Keep each layer in its own module and do not blur responsibilities:
+
+| Layer | Location | May depend on |
+|-------|----------|---------------|
+| Pure math / transforms | `src/math/**` | nothing (DOM-free, no imports from other layers) |
+| Transform state (SSOT) | `src/core/Viewport.ts` | `src/math`, `src/constants` |
+| Data generation / validation | `src/data/**` | `src/types` |
+| Rendering (canvas draw) | `src/render/**` | `src/core/Viewport`, `src/math`, `src/utils`, `src/constants` |
+| Interaction (events) | `src/interaction/**` | `src/core/Viewport`, `src/constants`, `src/types` |
+| Orchestration | `src/core/ChartController.ts` | all of the above |
+
+- `src/math/**` MUST remain pure and DOM-free so it stays unit-testable.
+- Renderers receive a `RenderContext` and the `Viewport`; they do not own state or listeners.
+- Interaction controllers own their listeners and mutate the `Viewport` only.
+
+## 2. Resource cleanup is mandatory
+
+Every controller/overlay that adds a listener, `requestAnimationFrame` loop,
+`setInterval`, or `ResizeObserver` MUST expose `destroy()` and remove/cancel it there.
+`ChartController.destroy()` must tear down every child. Store bound handler references
+so `removeEventListener` actually detaches them. No dangling loops or observers.
+
+## 3. Viewport windowing
+
+Any render path that iterates candles MUST iterate only `viewport.visibleRange(count)`,
+never the full dataset. This is the core 60fps invariant on large (100k+) datasets.
+
+## 4. devicePixelRatio
+
+All canvases are sized via `resizeCanvasToDisplay` (backing store = css * dpr, context
+scaled to css pixels). `dpr` comes from `getDevicePixelRatio()` (capped). Never draw with
+raw device pixels or assume dpr === 1.
+
+## 5. Constants over literals
+
+Numeric/config literals (zoom clamps, padding, ratios, colors, thresholds) live in
+`src/constants/chart.consts.ts` as named constants. `@typescript-eslint/no-magic-numbers`
+is on; only `-1, 0, 1, 2`, array indexes, and `src/data`/tests/stories are exempt.
+
+## 6. Meaningful identifier names
+
+Describe the value, not its type: `candle`, `viewport`, `index`, `response` — not `t`,
+`o`, `d`, `tmp`, `res`. Allowed short names: loop counters (`i`, `j`), coordinates
+(`x`, `y`), `id`. Rename at write time; do not defer.
+
+## 7. Rendering discipline
+
+- Batch canvas state changes (group `fillStyle`/`strokeStyle` passes) in hot loops.
+- Base layer (grid/candles/axis) redraws only when the scheduler is dirty; the crosshair
+  draws on the separate overlay canvas so hover never repaints candles.
+- Guard against empty data, zero-size canvas, and degenerate price ranges (`min === max`).

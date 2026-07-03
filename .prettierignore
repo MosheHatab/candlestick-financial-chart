@@ -1,0 +1,6 @@
+dist
+storybook-static
+coverage
+node_modules
+.cursor/skills/ui-ux-pro-max
+package-lock.json

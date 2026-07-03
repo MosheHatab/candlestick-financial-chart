@@ -1,0 +1,41 @@
+---
+description: Pro-UI and accessibility checklist for the demo shell (toolbar, page chrome, canvas cursor states) around the chart engine. Derived from the UI/UX Pro Max skill.
+alwaysApply: false
+globs:
+  - "index.html"
+  - "src/style.css"
+  - "src/main.ts"
+---
+
+# Demo shell — UI/UX & accessibility
+
+Applies to the demo page/toolbar around the canvas (not the canvas-drawn chart internals,
+which use the theme tokens in `chart.consts.ts`). Consult the `ui-ux-pro-max` skill in
+`.cursor/skills/ui-ux-pro-max` for deeper design guidance.
+
+## Visual / interaction
+
+- No emoji as UI icons — use text labels or inline SVG; keep icon sizing consistent.
+- Every interactive element shows it is interactive: `cursor: pointer` on buttons/selects,
+  `grab` / `grabbing` on the chart surface during pan.
+- Hover feedback via color/border only — never layout-shifting transforms.
+- Transitions 150–300ms; group them so they feel smooth, not instant or sluggish.
+
+## Accessibility
+
+- Respect `prefers-reduced-motion`: disable transitions and pause the live-tick animation
+  when the user requests reduced motion.
+- Visible keyboard focus: `:focus-visible` outlines on all controls and the chart surface
+  (which is `tabindex="0"` for keyboard pan/zoom).
+- Contrast: body/label text and axis/crosshair colors meet >= 4.5:1 against their
+  background in both light and dark themes.
+- Color is never the only signal: bull/bear are distinguishable by candle body position
+  and wick direction, not just red/green.
+- Toggle buttons expose state via `aria-pressed`; icon-only controls carry an `aria-label`.
+
+## Layout
+
+- The chart container fills available space, uses `ResizeObserver`, and never causes
+  horizontal page scroll. Content keeps sensible padding from edges.
+- Initial theme follows `prefers-color-scheme`; the toggle updates `data-theme` on
+  `documentElement` and calls `chart.setTheme(...)` so canvas and page stay in sync.

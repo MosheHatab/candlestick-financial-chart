@@ -1,0 +1,37 @@
+---
+description: Self-review checklist (coverage ledger) for changes to the candlestick chart engine. No git commit gate.
+alwaysApply: false
+globs:
+  - "src/**"
+  - "tests/**"
+---
+
+# Chart Engine — code review checklist
+
+Before considering a change done, review every changed file in full and emit a coverage
+ledger with one verdict per check: `pass` / `fail` / `n-a`. Fix every `fail`, then repeat
+until clean. There is no git commit/push gate — this is a self-discipline review only.
+
+## Coverage ledger
+
+| # | Check | How to verify |
+|---|-------|---------------|
+| C1 | No `any`; precise types on public surfaces | grep `any`; check exported return types |
+| C2 | No magic numbers/colors in logic | literals hoisted to `chart.consts.ts` (except -1,0,1,2, data/tests/stories) |
+| C3 | Resource cleanup | every added listener / rAF / interval / `ResizeObserver` removed in `destroy()` |
+| C4 | Viewport windowing | render loops iterate `viewport.visibleRange`, not the whole dataset |
+| C5 | devicePixelRatio | canvases sized via `resizeCanvasToDisplay`; draws in css pixels |
+| C6 | Null / index safety | indexed reads guarded (`noUncheckedIndexedAccess`); no non-null assumptions on DOM |
+| C7 | Edge cases | empty data, single candle, `min === max`, zero-size canvas handled |
+| C8 | SRP boundaries | math stays DOM-free; renderers stateless; controllers own only listeners |
+| C9 | Size limits | files < 400 lines, functions < 250, params <= 4 |
+| C10 | Meaningful names | no `t`/`o`/`d`/`tmp`/`res`; domain words used |
+| C11 | Tests | pure math/viewport changes covered by Vitest; `npm test` green |
+| C12 | Tooling green | `npm run typecheck`, `npm run lint`, `npm run format:check` pass |
+| C13 | a11y / UX (demo) | see `demo-ux.mdc` when the demo shell changed |
+
+## Judgment items (cite a reason, not a bare pass)
+
+- Rendering performance: are canvas state changes batched in hot loops?
+- Correctness of the transform math (round-trip index<->x, price<->y) under pan/zoom.
+- Does the crosshair overlay stay on its own canvas (no candle repaint on hover)?

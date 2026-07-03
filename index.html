@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="High-performance interactive candlestick (OHLC) chart engine in TypeScript + HTML5 Canvas."
+    />
+    <title>Candlestick Financial Chart</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="app-header">
+        <h1 class="app-title">Candlestick Financial Chart</h1>
+        <div class="app-toolbar" role="toolbar" aria-label="Chart controls">
+          <label class="control">
+            <span>Dataset</span>
+            <select id="dataset-select" aria-label="Select dataset size">
+              <option value="500">500 candles</option>
+              <option value="5000">5,000 candles</option>
+              <option value="100000" selected>100,000 candles</option>
+            </select>
+          </label>
+          <button id="realtime-toggle" type="button" class="btn" aria-pressed="false">
+            Start live feed
+          </button>
+          <button id="reset-view" type="button" class="btn">Reset view</button>
+          <button id="fps-toggle" type="button" class="btn" aria-pressed="false">FPS</button>
+          <button id="theme-toggle" type="button" class="btn" aria-label="Toggle color theme">
+            Theme
+          </button>
+        </div>
+      </header>
+
+      <main id="chart-container" class="chart-container" aria-label="Candlestick chart">
+        <!-- Canvases are injected by ChartController -->
+      </main>
+
+      <footer class="app-footer">
+        <p>
+          Drag to pan, scroll to zoom, pinch on touch. Arrow keys pan, <kbd>+</kbd>/<kbd>-</kbd>
+          zoom, <kbd>Home</kbd>/<kbd>End</kbd> jump.
+        </p>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,43 @@
+---
+description: Always-on strict TypeScript rules — no any, precise types, exhaustive null handling, input validation and boundary checks.
+alwaysApply: true
+---
+
+# TypeScript — strict discipline
+
+`tsconfig.json` enables full `strict` plus `noUncheckedIndexedAccess`,
+`exactOptionalPropertyTypes`, `noImplicitOverride`, `noUnusedLocals/Parameters`, and
+`verbatimModuleSyntax`. Code must compile clean under `npm run typecheck`.
+
+## 1. No `any`
+
+`@typescript-eslint/no-explicit-any` is `error`. Model data with precise `interface`s and
+generics. If a type is genuinely unknown, use `unknown` and narrow it. Never cast through
+`any` to silence the compiler.
+
+## 2. Precise types for all public surfaces
+
+- Every exported function has an explicit return type (`explicit-module-boundary-types`).
+- Options/state/props are typed via interfaces in `src/types/index.ts` (or a co-located
+  `*.types.ts`), not inline object literals repeated across files.
+- Use `readonly` for data that must not be mutated (candles, tokens, ranges).
+
+## 3. Null / undefined safety
+
+- `noUncheckedIndexedAccess` means array access yields `T | undefined` — guard every
+  indexed read (`const candle = candles[i]; if (candle === undefined) { ... }`).
+- Never assume a `getElementById` / `getContext` result is non-null; check and throw a
+  descriptive error (see `requireElement`, `createLayerCanvas`).
+
+## 4. Input validation & boundary checks
+
+- Validate external/generated data at the boundary (`validateCandles`): finite fields,
+  `high >= low`, `high >= max(open, close)`, `low <= min(open, close)`, increasing time.
+- Guard math against division by zero and degenerate ranges (`span <= 0`, `height <= 0`).
+- Clamp user-driven values (bar spacing, indices) with `clamp` and the constants bounds.
+
+## 5. Errors
+
+Throw typed, descriptive errors (e.g. `InvalidCandleDataError`) with actionable messages;
+do not swallow failures silently. Handle empty-state gracefully (empty dataset renders an
+empty chart, not a crash).
