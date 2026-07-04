@@ -4,7 +4,7 @@
 
 ![Candlestick chart demo](docs/demo.gif)
 
-### [Live Demo Link](https://candlestick-financial-chart.vercel.app)
+### [Live Demo Link](https://candlestick-financial-chart.vercel.app/)
 
 ## Overview
 

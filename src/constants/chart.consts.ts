@@ -4,12 +4,19 @@ import type { ChartLayout, ChartTheme } from '../types';
  * Design tokens for the OHLC chart: bullish gold (#FFD700), bearish blue (#4984B8),
  * volume drawn at ~40% opacity. Wick colors are darker shades of the body colors,
  * and grid / axis / crosshair colors keep >= 4.5:1 contrast in each theme.
+ *
+ * Bright gold is hard to see on a white background, so the light theme uses a
+ * deeper gold (#B8860B) for bull bodies/wicks/volume while dark mode keeps #FFD700.
  */
 
 export const BULL_COLOR = '#FFD700';
 export const BEAR_COLOR = '#4984B8';
 export const BULL_WICK_COLOR = '#ccac00';
 export const BEAR_WICK_COLOR = '#3a6a93';
+
+export const BULL_COLOR_LIGHT = '#B8860B';
+export const BULL_WICK_COLOR_LIGHT = '#8a6600';
+
 export const VOLUME_OPACITY = 0.4;
 
 export const DARK_THEME: ChartTheme = {
@@ -39,11 +46,11 @@ export const LIGHT_THEME: ChartTheme = {
   grid: '#eef1f6',
   axisText: '#475569',
   axisLine: '#d5dce6',
-  bull: BULL_COLOR,
+  bull: BULL_COLOR_LIGHT,
   bear: BEAR_COLOR,
-  bullWick: BULL_WICK_COLOR,
+  bullWick: BULL_WICK_COLOR_LIGHT,
   bearWick: BEAR_WICK_COLOR,
-  volumeBull: 'rgba(255, 215, 0, 0.4)',
+  volumeBull: 'rgba(184, 134, 11, 0.4)',
   volumeBear: 'rgba(73, 132, 184, 0.4)',
   crosshair: '#64748b',
   crosshairLabelBg: '#0f172a',

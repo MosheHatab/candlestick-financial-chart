@@ -15,6 +15,13 @@
         <h1 class="app-title">Candlestick Financial Chart</h1>
         <div class="app-toolbar" role="toolbar" aria-label="Chart controls">
           <label class="control">
+            <span>Source</span>
+            <select id="source-select" aria-label="Select data source">
+              <option value="mock">Mock data</option>
+              <option value="live" selected>Live BTC/USDT</option>
+            </select>
+          </label>
+          <label class="control">
             <span>Dataset</span>
             <select id="dataset-select" aria-label="Select dataset size">
               <option value="500">500 candles</option>
@@ -26,11 +33,13 @@
             Start live feed
           </button>
           <button id="reset-view" type="button" class="btn">Reset view</button>
+          <button id="volume-toggle" type="button" class="btn" aria-pressed="true">Volume</button>
           <button id="fps-toggle" type="button" class="btn" aria-pressed="false">FPS</button>
           <button id="theme-toggle" type="button" class="btn" aria-label="Toggle color theme">
             Theme
           </button>
         </div>
+        <p id="status" class="app-status" role="status" aria-live="polite"></p>
       </header>
 
       <main id="chart-container" class="chart-container" aria-label="Candlestick chart">
