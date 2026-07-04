@@ -93,7 +93,9 @@ function bootstrap(): void {
         limit: LIVE_LIMIT,
       });
       chart.setData(candles);
-      setStatus(`Live ${LIVE_SYMBOL} - ${LIVE_INTERVAL} candles. Start the feed for realtime ticks.`);
+      setStatus(
+        `Live ${LIVE_SYMBOL} - ${LIVE_INTERVAL} candles. Start the feed for realtime ticks.`,
+      );
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'unknown error';
       setStatus(
