@@ -24,8 +24,13 @@ TypeScript.
   pinch zoom — plus full keyboard control (arrows, `+`/`-`, `Home`/`End`).
 - **Live crosshair + OHLC tooltip:** Hover lines snap to the nearest candle and show exact
   price and timestamp, drawn on a dedicated overlay canvas.
-- **Real-time feed:** A simulated tick stream updates the forming candle and appends new bars,
-  with the view auto-following the latest price when anchored to the right edge.
+- **Live & mock data:** Switch the **Source** between a deterministic mock generator and
+  **live BTC/USDT** candles from Binance's key-less public market-data API (REST history +
+  websocket ticks). If Binance is unreachable (e.g. region-blocked), it falls back to mock
+  data with a status message so the app never breaks.
+- **Real-time feed:** Whether mock or live, the tick stream updates the forming candle and
+  appends new bars, with the view auto-following the latest price when anchored to the right
+  edge.
 - **Crisp on any display:** All canvases are `devicePixelRatio`-aware; light/dark themes with
   contrast-safe, industry-aligned OHLC colors.
 
@@ -64,7 +69,7 @@ flowchart LR
 src/
 ├── core/         # ChartController (orchestrator), Viewport (transform SSOT), RenderScheduler
 ├── math/         # pure transforms, price scale + nice ticks, clamp/lerp (DOM-free, tested)
-├── data/         # deterministic mock OHLC generator, tick stream, validation
+├── data/         # mock OHLC generator, mock + Binance (REST/WS) feeds, validation
 ├── render/       # Grid / Axis / Candle / Crosshair renderers, FPS overlay
 ├── interaction/  # PanZoom, Crosshair, Keyboard controllers
 ├── constants/    # design tokens (OHLC colors, themes) + tunables
@@ -104,7 +109,8 @@ npm run dev
 - **Pan:** drag with mouse/touch, or `Left`/`Right` arrows
 - **Zoom:** mouse wheel / trackpad, pinch on touch, or `+` / `-` (also `Up`/`Down`)
 - **Jump:** `Home` (oldest) / `End` (latest); "Reset view" button
-- **Toggles:** live feed, FPS overlay, light/dark theme
+- **Source:** switch between mock data (500 / 5,000 / 100,000 candles) and live BTC/USDT
+- **Toggles:** live feed, volume panel, FPS overlay, light/dark theme
 
 ## Design Guidance
 
