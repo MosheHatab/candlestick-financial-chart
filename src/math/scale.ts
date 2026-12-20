@@ -8,6 +8,18 @@ const NICE_STEP_HIGH = 5;
 const NICE_STEP_TOP = 10;
 
 /**
+ * Extend a price range downward so the prices use only the top
+ * `1 - bottomRatio` of the plot, leaving the bottom band free (the volume panel).
+ */
+export function reserveBottomBand(range: PriceRange, bottomRatio: number): PriceRange {
+  if (bottomRatio <= 0 || bottomRatio >= 1) {
+    return range;
+  }
+  const span = range.max - range.min;
+  return { min: range.min - (span * bottomRatio) / (1 - bottomRatio), max: range.max };
+}
+
+/**
  * Compute the price range (min/max) spanning the candles in `range`, expanded by
  * a small vertical margin. Handles empty and degenerate (flat) ranges safely.
  */

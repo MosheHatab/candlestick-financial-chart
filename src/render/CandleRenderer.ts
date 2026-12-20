@@ -1,6 +1,7 @@
 import {
   CANDLE_BODY_RATIO,
   HALF_PIXEL,
+  LOD_LINE_ONLY_BAR_SPACING,
   MIN_CANDLE_BODY_WIDTH,
   VOLUME_PANEL_RATIO,
 } from '../constants/chart.consts';
@@ -28,8 +29,12 @@ export class CandleRenderer {
     }
     this.drawWicks(viewport, context, range, true);
     this.drawWicks(viewport, context, range, false);
-    this.drawBodies(viewport, context, range, true);
-    this.drawBodies(viewport, context, range, false);
+    // Zoomed far out, bodies are 1px and indistinguishable from the wick:
+    // the high-low line alone looks the same and halves the draw calls.
+    if (viewport.barSpacing >= LOD_LINE_ONLY_BAR_SPACING) {
+      this.drawBodies(viewport, context, range, true);
+      this.drawBodies(viewport, context, range, false);
+    }
   }
 
   private bodyWidth(barSpacing: number): number {
@@ -96,16 +101,18 @@ export class CandleRenderer {
     const width = this.bodyWidth(viewport.barSpacing);
     const halfWidth = width / 2;
 
-    for (let i = range.first; i <= range.last; i++) {
-      const candle = candles[i];
-      if (candle === undefined) {
-        continue;
-      }
-      const bull = candle.close >= candle.open;
+    // One pass per color: fillStyle changes once per pass, not once per bar.
+    for (const bull of [true, false]) {
       ctx.fillStyle = bull ? theme.volumeBull : theme.volumeBear;
-      const barHeight = (candle.volume / maxVolume) * panelHeight;
-      const centerX = viewport.screenX(i);
-      ctx.fillRect(Math.round(centerX - halfWidth), baseY - barHeight, width, barHeight);
+      for (let i = range.first; i <= range.last; i++) {
+        const candle = candles[i];
+        if (candle === undefined || candle.close >= candle.open !== bull) {
+          continue;
+        }
+        const barHeight = Math.round((candle.volume / maxVolume) * panelHeight);
+        const left = Math.round(viewport.screenX(i) - halfWidth);
+        ctx.fillRect(left, baseY - barHeight, width, barHeight);
+      }
     }
   }
 

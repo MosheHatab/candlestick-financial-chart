@@ -1,4 +1,10 @@
-import { DARK_THEME, DEFAULT_LAYOUT, DEFAULT_VISIBLE_CANDLES } from '../constants/chart.consts';
+import {
+  DARK_THEME,
+  DEFAULT_LAYOUT,
+  DEFAULT_VISIBLE_CANDLES,
+  VOLUME_PANEL_GAP_RATIO,
+  VOLUME_PANEL_RATIO,
+} from '../constants/chart.consts';
 import { validateCandles } from '../data/validate';
 import { CrosshairController } from '../interaction/CrosshairController';
 import { KeyboardController } from '../interaction/KeyboardController';
@@ -17,7 +23,12 @@ import type {
   PlotRect,
   RenderContext,
 } from '../types';
-import { createLayerCanvas, getDevicePixelRatio, resizeCanvasToDisplay } from '../utils/dpr';
+import {
+  createLayerCanvas,
+  getDevicePixelRatio,
+  resizeCanvasToDisplay,
+  watchDevicePixelRatio,
+} from '../utils/dpr';
 import { RenderScheduler } from './RenderScheduler';
 import { Viewport } from './Viewport';
 
@@ -38,6 +49,9 @@ export class ChartController {
 
   private readonly viewport = new Viewport();
   private readonly scheduler: RenderScheduler;
+  /** Crosshair layer: pointer moves are coalesced to one draw per frame. */
+  private readonly overlayScheduler: RenderScheduler;
+  private readonly stopWatchingDpr: () => void;
   private readonly grid = new GridRenderer();
   private readonly candlesRenderer = new CandleRenderer();
   private readonly axis = new AxisRenderer();
@@ -80,6 +94,7 @@ export class ChartController {
     }
 
     this.scheduler = new RenderScheduler(() => this.renderBase());
+    this.overlayScheduler = new RenderScheduler(() => this.drawOverlay());
     this.panZoom = new PanZoomController(container, this.viewport, () => this.onViewportChange());
     this.crosshairController = new CrosshairController(
       container,
@@ -98,9 +113,11 @@ export class ChartController {
 
     this.resizeObserver = new ResizeObserver(() => this.relayout());
     this.resizeObserver.observe(container);
+    this.stopWatchingDpr = watchDevicePixelRatio(() => this.relayout());
 
     this.relayout();
     this.scheduler.start();
+    this.overlayScheduler.start();
   }
 
   /** Replace the dataset. Invalid candles are rejected with a descriptive error. */
@@ -118,7 +135,7 @@ export class ChartController {
   public setTheme(theme: ChartTheme): void {
     this.theme = theme;
     this.scheduler.markDirty();
-    this.drawOverlay();
+    this.overlayScheduler.markDirty();
   }
 
   public setShowVolume(showVolume: boolean): void {
@@ -130,9 +147,19 @@ export class ChartController {
     this.fpsOverlay.setVisible(showFps);
   }
 
-  /** Append a live candle (new bar) or replace the forming last candle (tick update). */
+  /**
+   * Append a live candle (new bar) or replace the forming last candle (tick
+   * update). Ticks older than the last candle (late or replayed messages) are
+   * ignored, so the series stays strictly time-ordered.
+   */
   public applyTick(candle: Candle, isNewCandle: boolean): void {
-    if (isNewCandle) {
+    const last = this.getLastCandle();
+    if (last !== null && candle.time < last.time) {
+      return;
+    }
+    // Same open time as the last bar: it is an update of that bar, not a new one.
+    const appendsNewBar = isNewCandle && (last === null || candle.time > last.time);
+    if (appendsNewBar) {
       const wasAtEnd =
         this.viewport.visibleRange(this.candles.length).last >= this.candles.length - 1;
       this.candles.push(candle);
@@ -158,6 +185,8 @@ export class ChartController {
 
   public destroy(): void {
     this.scheduler.stop();
+    this.overlayScheduler.stop();
+    this.stopWatchingDpr();
     this.resizeObserver.disconnect();
     this.panZoom.destroy();
     this.crosshairController.destroy();
@@ -177,18 +206,19 @@ export class ChartController {
   }
 
   private onViewportChange(): void {
+    this.viewport.clampPan(this.candles.length);
     this.scheduler.markDirty();
     this.crosshairController.refresh();
   }
 
   private onCrosshairMove(state: CrosshairState): void {
     this.crosshairState = state;
-    this.drawOverlay();
+    this.overlayScheduler.markDirty();
   }
 
   private onCrosshairLeave(): void {
     this.crosshairState = null;
-    this.drawOverlay();
+    this.overlayScheduler.markDirty();
   }
 
   private buildContext(ctx: CanvasRenderingContext2D): RenderContext {
@@ -204,12 +234,34 @@ export class ChartController {
   }
 
   private renderBase(): void {
-    this.viewport.fitPriceToVisible(this.candles);
+    // Keep candles out of the volume panel at the bottom of the plot.
+    const volumeReserve = this.showVolume ? VOLUME_PANEL_RATIO + VOLUME_PANEL_GAP_RATIO : 0;
+    this.viewport.fitPriceToVisible(this.candles, volumeReserve);
     const context = this.buildContext(this.baseCtx);
+    this.clearBaseCanvas();
     this.grid.draw(this.viewport, context);
+    // Clip to the plot so edge candles never paint into the axis areas.
+    const { ctx } = context;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(this.plot.left, this.plot.top, this.plot.width, this.plot.height);
+    ctx.clip();
     this.candlesRenderer.draw(this.viewport, context);
+    ctx.restore();
     this.axis.draw(this.viewport, context);
     this.fpsOverlay.record(performance.now(), this.scheduler.lastFrameMs);
+  }
+
+  /**
+   * Clear the whole base canvas, axis areas included. The grid fills only the
+   * plot, so without this old axis labels pile up while panning.
+   */
+  private clearBaseCanvas(): void {
+    const ctx = this.baseCtx;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.baseCanvas.width, this.baseCanvas.height);
+    ctx.restore();
   }
 
   private drawOverlay(): void {
@@ -245,6 +297,7 @@ export class ChartController {
       return;
     }
     this.scheduler.markDirty();
+    this.overlayScheduler.markDirty();
     this.crosshairController.refresh();
   }
 }

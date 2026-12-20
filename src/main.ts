@@ -72,7 +72,17 @@ function bootstrap(): void {
     realtimeToggle.textContent = 'Stop live feed';
   };
 
+  // Each data-source switch gets a new controller; a slow live request that
+  // finishes after the user switched to mock is aborted and never applied.
+  let loadController: AbortController | null = null;
+  const beginLoad = (): AbortSignal => {
+    loadController?.abort();
+    loadController = new AbortController();
+    return loadController.signal;
+  };
+
   const loadMock = (count: number): void => {
+    beginLoad();
     stopFeed();
     activeFeed = mockFeed;
     datasetSelect.disabled = false;
@@ -80,7 +90,9 @@ function bootstrap(): void {
     setStatus('Showing deterministic mock data.');
   };
 
-  const loadLive = async (): Promise<void> => {
+  /** Returns true when live data was loaded (and not superseded by another switch). */
+  const loadLive = async (): Promise<boolean> => {
+    const signal = beginLoad();
     stopFeed();
     activeFeed = binanceFeed;
     datasetSelect.disabled = true;
@@ -91,18 +103,27 @@ function bootstrap(): void {
         symbol: LIVE_SYMBOL,
         interval: LIVE_INTERVAL,
         limit: LIVE_LIMIT,
+        signal,
       });
+      if (signal.aborted) {
+        return false;
+      }
       chart.setData(candles);
       setStatus(
         `Live ${LIVE_SYMBOL} - ${LIVE_INTERVAL} candles. Start the feed for realtime ticks.`,
       );
+      return true;
     } catch (error) {
+      if (signal.aborted) {
+        return false;
+      }
       const detail = error instanceof Error ? error.message : 'unknown error';
       setStatus(
         `Could not reach Binance (${detail}). It may be blocked on your network/region - showing mock data.`,
       );
       sourceSelect.value = 'mock';
       loadMock(Number(datasetSelect.value));
+      return false;
     } finally {
       realtimeToggle.disabled = false;
     }
@@ -112,7 +133,11 @@ function bootstrap(): void {
   binanceFeed.onTick((update) => chart.applyTick(update.candle, update.isNewCandle));
 
   sourceSelect.value = 'live';
-  void loadLive().then(startFeed);
+  void loadLive().then((loaded) => {
+    if (loaded) {
+      startFeed();
+    }
+  });
 
   sourceSelect.addEventListener('change', () => {
     if (sourceSelect.value === 'live') {
@@ -156,7 +181,15 @@ function bootstrap(): void {
     chart.setTheme(currentTheme);
   });
 
-  window.addEventListener('beforeunload', () => {
+  // pagehide (not beforeunload) also fires on mobile and keeps the page
+  // eligible for the back/forward cache. A cached page only pauses its feed;
+  // it is torn down only when it is really unloading.
+  window.addEventListener('pagehide', (event) => {
+    loadController?.abort();
+    stopFeed();
+    if (event.persisted) {
+      return;
+    }
     mockFeed.destroy();
     binanceFeed.destroy();
     chart.destroy();

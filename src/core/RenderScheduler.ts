@@ -1,14 +1,13 @@
 export type RenderCallback = () => void;
 
 /**
- * Drives rendering with a single `requestAnimationFrame` loop gated by a dirty
- * flag: a frame is only drawn when {@link markDirty} has been called since the
- * last paint. This keeps the chart idle (0% CPU) when nothing changes, while
- * coalescing bursts of input into at most one paint per display refresh.
+ * Coalesces repaint requests into at most one paint per display refresh.
+ * A frame is requested only when {@link markDirty} is called, so an idle
+ * chart schedules no animation frames at all (0% CPU), instead of polling a
+ * dirty flag every frame.
  */
 export class RenderScheduler {
   private readonly render: RenderCallback;
-  private dirty = false;
   private running = false;
   private frameHandle = 0;
   private readonly loop: (timestamp: number) => void;
@@ -26,8 +25,7 @@ export class RenderScheduler {
       return;
     }
     this.running = true;
-    this.dirty = true;
-    this.frameHandle = requestAnimationFrame(this.loop);
+    this.markDirty();
   }
 
   public stop(): void {
@@ -40,7 +38,9 @@ export class RenderScheduler {
 
   /** Request a paint on the next animation frame. */
   public markDirty(): void {
-    this.dirty = true;
+    if (this.running && this.frameHandle === 0) {
+      this.frameHandle = requestAnimationFrame(this.loop);
+    }
   }
 
   /** Duration of the most recent painted frame, in milliseconds. */
@@ -49,17 +49,14 @@ export class RenderScheduler {
   }
 
   private tick(timestamp: number): void {
+    this.frameHandle = 0;
     if (!this.running) {
       return;
     }
-    if (this.dirty) {
-      this.dirty = false;
-      const start = performance.now();
-      this.render();
-      this.lastFrameDurationMs = performance.now() - start;
-      this.lastFrameTimestamp = timestamp;
-    }
-    this.frameHandle = requestAnimationFrame(this.loop);
+    const start = performance.now();
+    this.render();
+    this.lastFrameDurationMs = performance.now() - start;
+    this.lastFrameTimestamp = timestamp;
   }
 
   /** Timestamp (rAF clock) of the last painted frame. */

@@ -1,4 +1,4 @@
-import { WHEEL_LINE_HEIGHT, ZOOM_STEP } from '../constants/chart.consts';
+import { WHEEL_LINE_HEIGHT, WHEEL_PIXELS_PER_LINE, ZOOM_STEP } from '../constants/chart.consts';
 import type { Viewport } from '../core/Viewport';
 import type { Point } from '../types';
 
@@ -95,10 +95,30 @@ export class PanZoomController {
     }
   }
 
+  /** Wheel deltas in pixels, whatever unit the browser reported (pixels, lines or pages). */
+  private wheelDeltaPixels(event: WheelEvent): { x: number; y: number } {
+    let unit = 1;
+    if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+      unit = WHEEL_PIXELS_PER_LINE;
+    } else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+      unit = this.element.clientHeight;
+    }
+    return { x: event.deltaX * unit, y: event.deltaY * unit };
+  }
+
+  /**
+   * Vertical wheel (and trackpad pinch, which browsers send as ctrl+wheel)
+   * zooms under the cursor; a mostly-horizontal trackpad swipe pans.
+   */
   private onWheel(event: WheelEvent): void {
     event.preventDefault();
-    const factor = Math.pow(ZOOM_STEP, -event.deltaY / WHEEL_LINE_HEIGHT);
-    this.viewport.zoomAtX(this.localPoint(event).x, factor);
+    const delta = this.wheelDeltaPixels(event);
+    if (!event.ctrlKey && Math.abs(delta.x) > Math.abs(delta.y)) {
+      this.viewport.panBy(-delta.x);
+    } else {
+      const factor = Math.pow(ZOOM_STEP, -delta.y / WHEEL_LINE_HEIGHT);
+      this.viewport.zoomAtX(this.localPoint(event).x, factor);
+    }
     this.onChange();
   }
 

@@ -57,3 +57,31 @@ export function createLayerCanvas(zIndex: number): {
   }
   return { canvas, ctx };
 }
+
+/**
+ * Calls `onChange` when devicePixelRatio changes (window moved to another
+ * monitor, browser zoom). A ResizeObserver does not fire for these, so without
+ * this the canvases stay at the old resolution and look blurry.
+ * Returns a function that stops watching.
+ */
+export function watchDevicePixelRatio(onChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => undefined;
+  }
+  let query: MediaQueryList | null = null;
+  const listener = (): void => {
+    subscribe();
+    onChange();
+  };
+  // A resolution query only matches one ratio, so re-subscribe after each change.
+  const subscribe = (): void => {
+    query?.removeEventListener('change', listener);
+    query = window.matchMedia(`(resolution: ${String(window.devicePixelRatio)}dppx)`);
+    query.addEventListener('change', listener);
+  };
+  subscribe();
+  return () => {
+    query?.removeEventListener('change', listener);
+    query = null;
+  };
+}

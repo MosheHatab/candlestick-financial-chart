@@ -1,6 +1,11 @@
-import { DEFAULT_BAR_SPACING, MAX_BAR_SPACING, MIN_BAR_SPACING } from '../constants/chart.consts';
+import {
+  DEFAULT_BAR_SPACING,
+  MAX_BAR_SPACING,
+  MIN_BAR_SPACING,
+  MIN_VISIBLE_CANDLES_ON_PAN,
+} from '../constants/chart.consts';
 import { clamp } from '../math/clamp';
-import { computePriceRange } from '../math/scale';
+import { computePriceRange, reserveBottomBand } from '../math/scale';
 import { indexToX, priceToY, xToIndex, yToPrice } from '../math/transform';
 import type { Candle, IndexRange, PlotRect, PriceRange, ViewportState } from '../types';
 
@@ -88,6 +93,21 @@ export class Viewport {
     this.xOffsetValue = anchorX - indexUnderCursor * nextSpacing;
   }
 
+  /**
+   * Keep at least a few candles on screen: without this, panning can push all
+   * data out of view and leave a blank chart.
+   */
+  public clampPan(candleCount: number): void {
+    if (candleCount <= 0 || this.plot.width <= 0) {
+      return;
+    }
+    const keep = Math.min(MIN_VISIBLE_CANDLES_ON_PAN, candleCount) * this.barSpacingValue;
+    // Last candle may not move left of (left + keep); first candle not right of (right - keep).
+    const minOffset = this.plot.left + keep - (candleCount - 1) * this.barSpacingValue;
+    const maxOffset = this.plot.left + this.plot.width - keep;
+    this.xOffsetValue = clamp(this.xOffsetValue, minOffset, Math.max(minOffset, maxOffset));
+  }
+
   /** Compute the inclusive range of candle indices visible in the plot width. */
   public visibleRange(candleCount: number): IndexRange {
     if (candleCount <= 0 || this.plot.width <= 0) {
@@ -108,10 +128,14 @@ export class Viewport {
     }
   }
 
-  /** Auto-fit the price range to the visible candles. */
-  public fitPriceToVisible(candles: readonly Candle[]): void {
+  /**
+   * Auto-fit the price range to the visible candles. `bottomReserveRatio`
+   * keeps that fraction of the plot free at the bottom (the volume panel), so
+   * candles are never drawn over volume bars.
+   */
+  public fitPriceToVisible(candles: readonly Candle[], bottomReserveRatio = 0): void {
     const range = this.visibleRange(candles.length);
-    this.setPriceRange(computePriceRange(candles, range));
+    this.setPriceRange(reserveBottomBand(computePriceRange(candles, range), bottomReserveRatio));
   }
 
   /**

@@ -83,6 +83,17 @@ export const MIN_CANDLE_BODY_WIDTH = 1;
 /** Wheel zoom multiplier per notch; pixels-to-notches divisor for trackpads. */
 export const ZOOM_STEP = 1.1;
 export const WHEEL_LINE_HEIGHT = 100;
+/**
+ * Pixels per wheel "line" (WheelEvent.DOM_DELTA_LINE, e.g. Firefox mouse
+ * wheels report ~3 lines per notch). Page deltas use the element height.
+ */
+export const WHEEL_PIXELS_PER_LINE = 16;
+
+/** Fewest candles that must stay on screen while panning (no panning into emptiness). */
+export const MIN_VISIBLE_CANDLES_ON_PAN = 5;
+
+/** Below this bar spacing (CSS px) candles are drawn as a single high-low line (LOD). */
+export const LOD_LINE_ONLY_BAR_SPACING = 3;
 
 /** Keyboard interaction steps. */
 export const KEYBOARD_PAN_STEP = 40;
@@ -106,6 +117,8 @@ export const TARGET_TIME_TICK_PX = 120;
 
 /** Fraction of the plot height reserved for the volume sub-panel when shown. */
 export const VOLUME_PANEL_RATIO = 0.18;
+/** Gap between the lowest candle and the top of the volume panel, as a fraction of plot height. */
+export const VOLUME_PANEL_GAP_RATIO = 0.02;
 
 /** Number of trailing frames used to smooth the FPS overlay reading. */
 export const FPS_SAMPLE_SIZE = 30;

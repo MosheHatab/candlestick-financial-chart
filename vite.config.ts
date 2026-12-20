@@ -5,7 +5,8 @@ export default defineConfig({
   base: './',
   build: {
     outDir: 'dist',
-    sourcemap: true,
+    // Maps are generated for error tools but not referenced from the bundles.
+    sourcemap: 'hidden',
     target: 'es2022',
   },
   test: {

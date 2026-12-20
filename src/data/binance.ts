@@ -17,12 +17,28 @@ const WS_BASE = 'wss://data-stream.binance.vision/ws';
 const DEFAULT_SYMBOL = 'BTCUSDT';
 const DEFAULT_INTERVAL = '1m';
 const DEFAULT_LIMIT = 1000;
-const RECONNECT_DELAY_MS = 2000;
+/** Abort a REST request that has not answered in this time. */
+const FETCH_TIMEOUT_MS = 10_000;
+/** Reconnect backoff: doubles from the base up to the cap, with random jitter. */
+const RECONNECT_BASE_DELAY_MS = 1000;
+const RECONNECT_MAX_DELAY_MS = 30_000;
+const RECONNECT_JITTER_RATIO = 0.3;
 
 export interface BinanceOptions {
   readonly symbol?: string;
   readonly interval?: string;
   readonly limit?: number;
+  /** Only candles that open at or after this time (epoch ms). */
+  readonly startTime?: number;
+  /** Cancels the request (e.g. the user switched data source). */
+  readonly signal?: AbortSignal;
+}
+
+/** Exponential backoff with jitter, so many clients do not reconnect in lockstep. */
+export function reconnectDelayMs(attempt: number, random: () => number = Math.random): number {
+  const exponential = Math.min(RECONNECT_MAX_DELAY_MS, RECONNECT_BASE_DELAY_MS * 2 ** attempt);
+  const jitter = exponential * RECONNECT_JITTER_RATIO * (random() * 2 - 1);
+  return Math.max(0, Math.round(exponential + jitter));
 }
 
 /**
@@ -88,9 +104,12 @@ export async function fetchBinanceCandles(options: BinanceOptions = {}): Promise
 
   const url =
     `${REST_URL}?symbol=${encodeURIComponent(symbol)}` +
-    `&interval=${encodeURIComponent(interval)}&limit=${String(limit)}`;
+    `&interval=${encodeURIComponent(interval)}&limit=${String(limit)}` +
+    (options.startTime === undefined ? '' : `&startTime=${String(options.startTime)}`);
 
-  const response = await fetch(url);
+  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  const response = await fetch(url, { signal });
   if (!response.ok) {
     throw new Error(`Binance REST request failed with status ${String(response.status)}.`);
   }
@@ -131,6 +150,9 @@ export class BinanceTickStream {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private lastTime: number | null = null;
   private running = false;
+  private reconnectAttempt = 0;
+  /** Cancels an in-flight gap backfill when the stream stops. */
+  private backfill: AbortController | null = null;
 
   public constructor(options: BinanceOptions = {}) {
     this.symbol = options.symbol ?? DEFAULT_SYMBOL;
@@ -161,6 +183,9 @@ export class BinanceTickStream {
 
   public stop(): void {
     this.running = false;
+    this.reconnectAttempt = 0;
+    this.backfill?.abort();
+    this.backfill = null;
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -185,6 +210,13 @@ export class BinanceTickStream {
     const socket = new WebSocket(`${WS_BASE}/${stream}`);
     this.socket = socket;
 
+    const isReconnect = this.reconnectAttempt > 0;
+    socket.onopen = (): void => {
+      this.reconnectAttempt = 0;
+      if (isReconnect) {
+        void this.fillGap();
+      }
+    };
     socket.onmessage = (event: MessageEvent): void => {
       this.handleMessage(event.data);
     };
@@ -193,9 +225,37 @@ export class BinanceTickStream {
     };
     socket.onclose = (): void => {
       if (this.running) {
-        this.reconnectTimer = setTimeout(() => this.connect(), RECONNECT_DELAY_MS);
+        const delay = reconnectDelayMs(this.reconnectAttempt);
+        this.reconnectAttempt += 1;
+        this.reconnectTimer = setTimeout(() => this.connect(), delay);
       }
     };
+  }
+
+  /**
+   * After a reconnect, fetch the candles missed while disconnected so the
+   * chart has no silent hole (x is index-based, so a gap would be invisible).
+   */
+  private async fillGap(): Promise<void> {
+    if (this.lastTime === null) {
+      return;
+    }
+    this.backfill?.abort();
+    const controller = new AbortController();
+    this.backfill = controller;
+    try {
+      const missed = await fetchBinanceCandles({
+        symbol: this.symbol,
+        interval: this.interval,
+        startTime: this.lastTime,
+        signal: controller.signal,
+      });
+      for (const candle of missed) {
+        this.acceptCandle(candle);
+      }
+    } catch {
+      // Best effort: live ticks continue even if the backfill fails.
+    }
   }
 
   private handleMessage(data: unknown): void {
@@ -209,7 +269,14 @@ export class BinanceTickStream {
       return;
     }
     const candle = extractKline(parsed);
-    if (candle === null) {
+    if (candle !== null) {
+      this.acceptCandle(candle);
+    }
+  }
+
+  /** Emits a candle unless it is older than the newest one seen (late/replayed message). */
+  private acceptCandle(candle: Candle): void {
+    if (this.lastTime !== null && candle.time < this.lastTime) {
       return;
     }
     const isNewCandle = this.lastTime === null || candle.time > this.lastTime;
