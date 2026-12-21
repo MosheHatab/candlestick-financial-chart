@@ -1,0 +1,15 @@
+---
+description: Testing: what to test, where tests live, no live network, run before finishing.
+globs: ["src/**/*", "tests/**/*", "**/*.test.ts"]
+alwaysApply: false
+---
+# Testing
+
+_Adapted from the lobby-admin-portal / lobby-app rule set (2026-12-21)._
+
+- Vitest unit tests in `tests/` (follow the existing layout). Every public API change gets a test and a changeset (`npm run changeset`).
+- New logic gets tests; a bug fix starts with a test that reproduces the bug.
+- Test behaviour through the public surface, not implementation details. No snapshot-only or trivial tests.
+- No live network, production data or real cloud services in tests: use fixtures, mocks or emulators.
+- Tests are deterministic: inject time, randomness and timers instead of reading the real clock.
+- Before finishing: `npm test`, `npm run typecheck` and `npm run lint`.

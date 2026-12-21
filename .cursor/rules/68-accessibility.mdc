@@ -1,0 +1,15 @@
+---
+description: Accessibility for the library's rendered output and demo.
+globs: ["src/**/*", "demo/**/*", "examples/**/*"]
+alwaysApply: false
+---
+# Accessibility (library)
+
+_Adapted from the lobby-admin-portal / lobby-app rule set (2026-12-21)._
+
+- The chart canvas has `role="img"` and an `aria-label` summarising what it shows (symbol, range, last price); offer a text or table alternative for the data.
+- Honour `prefers-reduced-motion`: reduce or skip non-essential animation, and expose an option for callers.
+- Colours that carry meaning meet contrast (3:1 against the background for graphics) and are not the
+  only signal: offer labels, patterns or values.
+- Anything interactive is reachable by keyboard with a visible focus indicator.
+- The demo page passes the same bar: labels on controls, headings in order, keyboard usable.

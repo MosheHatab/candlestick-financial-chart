@@ -14,6 +14,9 @@ Do not duplicate them here: edit `.cursor/`, then re-run `sync-claude-from-curso
 
 Loaded automatically from `.claude/rules/` when you touch matching files:
 
+- `66-security` (src/**/*, package.json): Security for a published library: no side effects, no unsafe code paths, minimal dependencies.
+- `67-testing` (src/**/*, tests/**/*, **/*.test.ts): Testing: what to test, where tests live, no live network, run before finishing.
+- `68-accessibility` (src/**/*, demo/**/*, examples/**/*): Accessibility for the library's rendered output and demo.
 - `chart-code-review` (src/**, tests/**): Self-review checklist (coverage ledger) for changes to the candlestick chart engine. No git commit gate.
 - `chart-develop` (src/**, tests/**): Developer workflow for the candlestick chart engine — build to the rules from the first implementation, place code in the right module, verify with lint/typecheck/test.
 - `demo-ux` (index.html, src/style.css, src/main.ts): Pro-UI and accessibility checklist for the demo shell (toolbar, page chrome, canvas cursor states) around the chart engine. Derived from the UI/UX Pro Max skill.

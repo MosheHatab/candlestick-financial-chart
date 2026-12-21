@@ -1,0 +1,16 @@
+---
+description: Security for a published library: no side effects, no unsafe code paths, minimal dependencies.
+globs: ["src/**/*", "package.json"]
+alwaysApply: false
+---
+# Security (library)
+
+_Adapted from the lobby-admin-portal / lobby-app rule set (2026-12-21)._
+
+- Library code makes no network calls, reads no env or files, and has no side effects at import time.
+- No `eval`, `new Function`, or `innerHTML` with caller-supplied strings.
+- Runtime dependencies stay minimal (frameworks are peer dependencies); justify every new one and run
+  `npm audit --omit=dev` after adding it.
+- Never commit npm tokens or an `.npmrc` with auth; publish only through the documented release flow.
+- Demo and example apps embed no API keys.
+- Security wins when it conflicts with another rule.
